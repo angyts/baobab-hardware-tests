@@ -28,6 +28,21 @@ for name, value in mapping.items():
     source, count = re.subn(r"(?m)^#define " + name + r"\s+[^\n]+", "#define " + name + " (" + value + ")", source)
     if count != 1:
         raise SystemExit("Unexpected vendor definition: " + name)
+# Replace only the two audited PKE wait loops in the staged header.
+for name, register, mask, stage in (
+    ("SCE_PKE_DONE", "REG_SCE_PKE_FR", "0x01", "1"),
+    ("SCE_PKE_INV_READY", "REG_SCE_PKE_SRMFSM", "0x100", "2"),
+):
+    pattern = r"(?m)^#define " + name + r"\(\)[^\n]*\\\n(?:[^\n]*\\\n)*[^\n]*"
+    replacement = ("#define " + name + "() do { baobab_wait_bits(&" +
+                   register + ", " + mask + ", " + stage + "); " +
+                   register + " |= " + mask + "; } while (0)")
+    source, count = re.subn(pattern, lambda _: replacement, source)
+    if count != 1:
+        raise SystemExit("Unexpected vendor wait macro: " + name)
+source = '#include "bounded_wait.h"\n' + source
+shutil.copy2(vendor / "compat" / "bounded_wait.h", out)
+shutil.copy2(vendor / "compat" / "fault_boundary.c", out)
 header.write_text('#include "baobab_platform.h"\n' + source)
 shutil.copy2(vendor / "compat" / "baobab_platform.h", out)
 print("Staged address adaptation only; NOT approved for execution")
