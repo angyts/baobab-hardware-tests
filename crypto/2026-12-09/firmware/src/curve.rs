@@ -36,6 +36,9 @@ pub fn kat() -> Result<(), Error> {
     verify(public, &hash, &sig)?;
     if sig.normalize_s().is_some() || recover(&hash, &sig, id)? != *public
         || verify(public, &[0;32], &sig).is_ok() { return Err(Error::Operation); }
+    // Verify recovery failure is tested against the same prehash, not a mutated one.
+    let wrong = crate::keccak256(b"BaoBAB wrong message");
+    if verify(public, &wrong, &sig).is_ok() { return Err(Error::Operation); }
     // Signature roundtrip only; independent r/s/parity KAT remains required.
     Ok(())
 }
