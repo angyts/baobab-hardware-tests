@@ -59,3 +59,33 @@ static void qualify_full_scalar(void) {
 int baobab_qualify_full_scalar(uint32_t *stage, uint32_t *status) {
     return baobab_vendor_run(qualify_full_scalar, stage, status);
 }
+
+/* Public field/order reduction fixtures: (m-1)*(m-2) mod m == 2. */
+static void qualify_modulus(const uint32_t m[8]) {
+    uint32_t x[8], y[8], out[8] = {0};
+    const uint32_t expected[8] = {2};
+    memcpy(x, m, sizeof(x));
+    memcpy(y, m, sizeof(y));
+    x[0] -= 1;
+    y[0] -= 2;
+    bn_mult_mod_EX();
+    curve_modular_mul(m, x, y, out, CURVE_256);
+    if (memcmp(out, expected, sizeof(out)) != 0)
+        baobab_vendor_fault(11, 1);
+}
+static void qualify_field_mul(void) {
+    const uint32_t p[8] = {0xfffffc2f,0xfffffffe,0xffffffff,0xffffffff,
+        0xffffffff,0xffffffff,0xffffffff,0xffffffff};
+    qualify_modulus(p);
+}
+static void qualify_order_mul(void) {
+    const uint32_t n[8] = {0xd0364141,0xbfd25e8c,0xaf48a03b,0xbaaedce6,
+        0xfffffffe,0xffffffff,0xffffffff,0xffffffff};
+    qualify_modulus(n);
+}
+int baobab_qualify_field_mul(uint32_t *stage, uint32_t *status) {
+    return baobab_vendor_run(qualify_field_mul, stage, status);
+}
+int baobab_qualify_order_mul(uint32_t *stage, uint32_t *status) {
+    return baobab_vendor_run(qualify_order_mul, stage, status);
+}
