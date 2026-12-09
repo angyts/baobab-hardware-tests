@@ -18,7 +18,7 @@ if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
     H="$WORK/hal-review"
     git -C "$X" worktree add --detach "$H" "$REV"
     python3 "$HERE/../hal/apply.py" "$H"
-    (cd "$H" && cargo xtask install-toolkit && cargo check --release --target "$TARGET" -p bao1x-hal-service --features board-dabao)
+    (cd "$H" && cargo xtask install-toolkit && cargo check --release --target "$TARGET" -p bao1x-hal-service --features board-dabao,utralib/std)
     echo "HAL compile review complete; no firmware packaged or flashed."
     exit 0
 fi
