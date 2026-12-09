@@ -1,6 +1,6 @@
 #[cfg(target_os = "xous")]
 fn main() {
-    use baobab_crypto_bench::{runner, cpu, sce, timing::{Report, Error}};
+    use baobab_crypto_bench::{runner, cpu, timing::{Report, Error}};
     log_server::init_wait().expect("log service");
     log::set_max_level(log::LevelFilter::Info);
     let names = xous_names::XousNames::new().expect("names");
@@ -20,7 +20,8 @@ fn main() {
                 match s.id {
                     0 => {
                         log::info!("CPU AES compiled={}",cpu::AES_COMPILED);
-                        sce::capabilities(|op,status| log::info!("SCE {} {:?}",op,status));
+                        log::info!("SCE Keccak: experimental HAL; current qualification requires explicit benchmark request");
+                        log::warn!("SCE PKE: disabled pending ECINIT timeout investigation; other SCE algorithms not qualified");
                         1
                     }
                     1 => {
