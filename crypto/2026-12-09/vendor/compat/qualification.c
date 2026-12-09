@@ -89,3 +89,31 @@ int baobab_qualify_field_mul(uint32_t *stage, uint32_t *status) {
 int baobab_qualify_order_mul(uint32_t *stage, uint32_t *status) {
     return baobab_vendor_run(qualify_order_mul, stage, status);
 }
+
+/* Public inversion fixture: inverse(m-1) mod m == m-1. */
+static void qualify_inverse(const uint32_t m[8]) {
+    uint32_t x[8], out[8] = {0};
+    memcpy(x, m, sizeof(x));
+    x[0] -= 1;
+    bn_mult_mod_EX();
+    if (bn_inv_mod(x, m, 8, 8, out) != 0)
+        baobab_vendor_fault(12, 1);
+    if (memcmp(out, x, sizeof(out)) != 0)
+        baobab_vendor_fault(12, 2);
+}
+static void qualify_field_inverse(void) {
+    const uint32_t p[8] = {0xfffffc2f,0xfffffffe,0xffffffff,0xffffffff,
+        0xffffffff,0xffffffff,0xffffffff,0xffffffff};
+    qualify_inverse(p);
+}
+static void qualify_order_inverse(void) {
+    const uint32_t n[8] = {0xd0364141,0xbfd25e8c,0xaf48a03b,0xbaaedce6,
+        0xfffffffe,0xffffffff,0xffffffff,0xffffffff};
+    qualify_inverse(n);
+}
+int baobab_qualify_field_inverse(uint32_t *stage, uint32_t *status) {
+    return baobab_vendor_run(qualify_field_inverse, stage, status);
+}
+int baobab_qualify_order_inverse(uint32_t *stage, uint32_t *status) {
+    return baobab_vendor_run(qualify_order_inverse, stage, status);
+}
