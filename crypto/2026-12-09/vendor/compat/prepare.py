@@ -48,3 +48,11 @@ shutil.copy2(vendor / "compat" / "baobab_platform.h", out)
 for name in ("daric.h", "daric_util.h", "daric_hal_atimer.h", "platform_time.c"):
     shutil.copy2(vendor / "compat" / name, out)
 print("Staged address and platform adaptation; NOT approved for execution")
+
+# External DMA is not authorized in this experiment. Preserve internal DMA.
+sdma = out / "sdma.c"
+s = sdma.read_text()
+start = s.index("    ASSERT_4BYTE_ALIGNED(address);")
+end = s.index("\n}", start)
+s = s[:start] + "    baobab_vendor_fault(4, 0); /* external DMA prohibited */" + s[end:]
+sdma.write_text(s)
