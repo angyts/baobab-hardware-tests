@@ -21,7 +21,7 @@ fn main() {
                     0 => {
                         log::info!("CPU AES compiled={}",cpu::AES_COMPILED);
                         log::info!("SCE Keccak: experimental HAL; current qualification requires explicit benchmark request");
-                        log::warn!("SCE PKE: disabled pending ECINIT timeout investigation; other SCE algorithms not qualified");
+                        log::warn!("SCE PKE: explicit public qualification requires vendor-enabled HAL; other SCE algorithms not qualified");
                         1
                     }
                     1 => {
@@ -40,9 +40,9 @@ fn main() {
                         #[cfg(not(all(target_arch="riscv32",feature="cpu-aes")))]
                         { log::warn!("CPU AES unavailable"); 0 }
                     }
-                    3 => {
+                    3 | 4 => {
                         match names.request_connection("_BaoBAB SCE Bench_") {
-                            Ok(cid) => match xous::send_message(cid, xous::Message::new_blocking_scalar(1,0,0,0,0)) {
+                            Ok(cid) => match xous::send_message(cid, xous::Message::new_blocking_scalar(if s.id == 3 { 1 } else { 2 },0,0,0,0)) {
                                 Ok(xous::Result::Scalar1(1)) => 1,
                                 other => { log::warn!("SCE HAL benchmark failed: {:?}",other); 0 }
                             },
