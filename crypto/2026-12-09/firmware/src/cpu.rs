@@ -1,4 +1,5 @@
 //! CPU ISA backend. Enable only after verifying target ISA and user-mode support.
+#[cfg(all(target_arch="riscv32", target_os="xous", feature="cpu-aes"))]
 use crate::timing::{Error, Report};
 pub const AES_COMPILED: bool = cfg!(all(target_arch="riscv32", target_os="xous", feature="cpu-aes"));
 
