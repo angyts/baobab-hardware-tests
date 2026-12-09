@@ -26,27 +26,59 @@ pub fn address(key: &VerifyingKey) -> [u8;20] {
     out.copy_from_slice(&hash[12..]);
     out
 }
-pub fn kat() -> Result<(), Error> {
+
+/// Stage-specific checks make failures actionable instead of collapsing every
+/// curve invariant into one opaque Operation error.
+pub fn check_public_key() -> Result<(), Error> {
+    let public = fixture_key()?.verifying_key().to_encoded_point(false);
+    if crate::matches_hex(public.as_bytes(), "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817984483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8") {
+        Ok(())
+    } else { Err(Error::Operation) }
+}
+pub fn check_address() -> Result<(), Error> {
+    if crate::matches_hex(&address(&fixture_key()?.verifying_key()), "7e5f4552091a69125d5dfcb7b8c2659029395bdf") {
+        Ok(())
+    } else { Err(Error::Operation) }
+}
+pub fn check_sign_verify() -> Result<(Signature, RecoveryId), Error> {
     let key = fixture_key()?;
-    let public = key.verifying_key();
-    if !crate::matches_hex(public.to_encoded_point(false).as_bytes(), "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817984483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8")
-        || !crate::matches_hex(&address(public), "7e5f4552091a69125d5dfcb7b8c2659029395bdf") { return Err(Error::Operation); }
     let hash = digest();
     let (sig, id) = sign(&key, &hash)?;
-    verify(public, &hash, &sig)?;
-    if sig.normalize_s().is_some() || recover(&hash, &sig, id)? != *public {
-        return Err(Error::Operation);
-    }
-    // The same signature must fail verification against a different digest.
+    verify(key.verifying_key(), &hash, &sig)?;
+    if sig.normalize_s().is_some() { return Err(Error::Operation); }
+    Ok((sig,id))
+}
+pub fn check_recovery(sig: &Signature, id: RecoveryId) -> Result<(), Error> {
+    let key = fixture_key()?;
+    if recover(&digest(), sig, id)? == *key.verifying_key() { Ok(()) }
+    else { Err(Error::Operation) }
+}
+pub fn check_wrong_message(sig: &Signature) -> Result<(), Error> {
+    let key = fixture_key()?;
     let wrong = crate::keccak256(b"BaoBAB wrong message");
-    if verify(public, &wrong, &sig).is_ok() { return Err(Error::Operation); }
-    // Verify recovery failure is tested against the same prehash, not a mutated one.
-    let wrong = crate::keccak256(b"BaoBAB wrong message");
-    if verify(public, &wrong, &sig).is_ok() { return Err(Error::Operation); }
-    // Signature roundtrip only; independent r/s/parity KAT remains required.
+    if verify(key.verifying_key(), &wrong, sig).is_err() { Ok(()) }
+    else { Err(Error::Operation) }
+}
+pub fn kat() -> Result<(), Error> {
+    check_public_key()?;
+    check_address()?;
+    let (sig,id) = check_sign_verify()?;
+    check_recovery(&sig,id)?;
+    check_wrong_message(&sig)?;
     Ok(())
 }
 #[cfg(test)]
 mod tests {
-    #[test] fn public_fixture() { super::kat().unwrap(); }
+    #[test] fn public_key_vector() { super::check_public_key().unwrap(); }
+    #[test] fn ethereum_address_vector() { super::check_address().unwrap(); }
+    #[test] fn signing_and_verification() { super::check_sign_verify().unwrap(); }
+    #[test] fn recovery_matches_public_key() {
+        let (sig,id)=super::check_sign_verify().unwrap();
+        super::check_recovery(&sig,id).unwrap();
+    }
+    #[test] fn wrong_message_is_rejected() {
+        let (sig,_)=super::check_sign_verify().unwrap();
+        super::check_wrong_message(&sig).unwrap();
+    }
+    #[test] fn complete_curve_fixture() { super::kat().unwrap(); }
 }
