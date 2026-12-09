@@ -73,3 +73,5 @@ s, count = re.subn(pattern, lambda _: "void sce_Sysinit_Pke(void) { baobab_vendo
 if count != 1:
     raise SystemExit("Unexpected vendor global initializer")
 curve.write_text(s)
+
+shutil.copy2(vendor / "compat" / "qualification.c", out)
