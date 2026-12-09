@@ -17,13 +17,21 @@ git clone https://github.com/betrusted-io/xous-core "$WORK/xous"
 git -C "$WORK/xous" checkout --detach "$REV"
 X="$WORK/xous"
 # Stage SCE before the console overlay dirties the independent checkout.
-if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+if [[ "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
+    if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 || "${HAL_COMPILE_REVIEW:-0}" == 1 || "${VENDOR_LINK_REVIEW:-0}" == 1 ]]; then
+        echo "Select exactly one SCE build mode"; exit 1
+    fi
+    test "${ACK_UNQUALIFIED_HARDWARE:-0}" = 1 || { echo "Explicit experimental acknowledgement required"; exit 1; }
+    D="$WORK/vendor-runtime"
+    bash "$HERE/../vendor/compat/build-review.sh" "$D"
+    python3 "$HERE/../hal/apply.py" "$X" --enable-vendor-sce --acknowledge-unqualified-hardware
+elif [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
     if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
         echo "Choose either activated HAL build or compile-only review"; exit 1
     fi
     python3 "$HERE/../hal/apply.py" "$X" --enable-experimental-sce
 fi
-if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 || "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
     python3 "$HERE/console-overlay.py" "$X" --with-sce
 else
     python3 "$HERE/console-overlay.py" "$X"
@@ -68,6 +76,9 @@ if [[ "${ENABLE_CPU_AES:-0}" == 1 ]]; then FEATURES+=(--features cpu-aes); fi
 ELF="$WORK/bench-target/$TARGET/release/baobab-crypto-bench"
 test -s "$ELF"
 (cd "$X"
+ if [[ "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
+   export CARGO_TARGET_RISCV32IMAC_UNKNOWN_XOUS_ELF_RUSTFLAGS="${CARGO_TARGET_RISCV32IMAC_UNKNOWN_XOUS_ELF_RUSTFLAGS:-} -L native=$D"
+ fi
  if ! cargo xtask dabao dabao-console --no-timestamp; then
    A="$X/target/$TARGET/release/build/SVD_PATH"
    B="$X/target/$TARGET/release/build/utralib/SVD_PATH"
@@ -80,7 +91,7 @@ test -s "$ELF"
  fi
 )
 REL="$X/target/$TARGET/release"
-if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 || "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
     test -s "$REL/bao1x-hal-service"
     python3 "$USB_PATCH" "$X" --verify
     echo "Experimental HAL built; image compatibility and inventory review required."
