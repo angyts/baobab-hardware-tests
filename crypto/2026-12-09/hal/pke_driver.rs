@@ -126,7 +126,18 @@ impl<'a> Pke<'a> {
         Self::fence();
     }
 
-    pub fn qualify_scalar(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
+    pub fn qualify_scalar(&mut self, now: impl FnMut() -> u64) -> Result<(), Fault> {
+        self.scalar_fixture(false, now)
+    }
+    pub fn qualify_full_scalar(&mut self, now: impl FnMut() -> u64) -> Result<(), Fault> {
+        self.scalar_fixture(true, now)
+    }
+    fn scalar_fixture(&mut self, full: bool, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
+        let (scalar, bits, expected_x, expected_y) = if full {
+            (pke_fixture::FULL_SCALAR, 256, pke_fixture::FULL_X, pke_fixture::FULL_Y)
+        } else {
+            (pke_fixture::SCALAR, 2, pke_fixture::THREE_G_X, pke_fixture::THREE_G_Y)
+        };
         if self.quarantined { return Err(Fault::Quarantined); }
         let result = (|| {
             if self.csr.rf(reg::SFR_SRMFSM_MFSM) != 0 { return Err(Fault::Busy); }
@@ -141,8 +152,8 @@ impl<'a> Pke<'a> {
                 unsafe { self.ram.add(0x800/4+i).write_volatile(*w); }
             }
             self.execute(1, &mut now)?;
-            self.csr.wo(reg::SFR_OPTEW, 2);
-            for (i,w) in pke_fixture::SCALAR.iter().enumerate() {
+            self.csr.wo(reg::SFR_OPTEW, bits);
+            for (i,w) in scalar.iter().enumerate() {
                 unsafe { self.ram.add(0x800/4+i).write_volatile(*w); }
             }
             for (i,w) in pke_fixture::GX.iter().chain(pke_fixture::GY.iter()).enumerate() {
@@ -165,7 +176,7 @@ impl<'a> Pke<'a> {
             let y: [u32;8] = core::array::from_fn(|i| unsafe {
                 self.ram.add(0x1400/4+8+i).read_volatile()
             });
-            if x != pke_fixture::THREE_G_X || y != pke_fixture::THREE_G_Y {
+            if x != expected_x || y != expected_y {
                 return Err(Fault::Incorrect);
             }
             Ok(())
