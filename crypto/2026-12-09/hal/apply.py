@@ -32,6 +32,8 @@ if vendor_review:
         raise SystemExit("Vendor link review cannot enable SCE startup")
     modules["vendor_bridge"] = here.parent / "vendor/compat/vendor_bridge.rs"
     modules["vendor_preflight"] = here.parent / "vendor/compat/preflight.rs"
+    modules["vendor_ownership"] = here.parent / "vendor/compat/ownership.rs"
+    modules["vendor_worker"] = here.parent / "vendor/compat/worker.rs"
 # Keep the software reference independent; use upstream RustCrypto Keccak.
 manifest = src.parent / "Cargo.toml"
 m = manifest.read_text()
