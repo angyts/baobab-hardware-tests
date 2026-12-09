@@ -8,6 +8,11 @@ for f in apps.uf2 xous.uf2 loader.uf2; do test -s "$ROLLBACK_DIR/$f"; done
 ROLLBACK_DIR="$(cd "$ROLLBACK_DIR" && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/baobab-crypto.XXXXXX")"
 echo "Independent build directory: $WORK"
+BAOBAB_DIR="${BAOBAB_DIR:-$HOME/Documents/Code/BaoBAB}"
+BAOBAB_REV="$(git -C "$BAOBAB_DIR" rev-parse origin/main)"
+USB_PATCH="$WORK/usb-baseline.py"
+git -C "$BAOBAB_DIR" show "$BAOBAB_REV:firmware/patches/xous-usb-baseline/apply.py" > "$USB_PATCH"
+echo "BaoBAB USB baseline source: $BAOBAB_REV"
 git clone https://github.com/betrusted-io/xous-core "$WORK/xous"
 git -C "$WORK/xous" checkout --detach "$REV"
 X="$WORK/xous"
@@ -18,7 +23,13 @@ if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
     fi
     python3 "$HERE/../hal/apply.py" "$X" --enable-experimental-sce
 fi
-python3 "$HERE/console-overlay.py" "$X"
+if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+    python3 "$HERE/console-overlay.py" "$X" --with-sce
+else
+    python3 "$HERE/console-overlay.py" "$X"
+fi
+python3 "$USB_PATCH" "$X"
+python3 "$USB_PATCH" "$X" --verify
 # Compile-only HAL review in a separate clean checkout; never publish this
 # as an SCE-enabled candidate. Startup is intentionally not activated.
 if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
@@ -52,6 +63,7 @@ test -s "$ELF"
 REL="$X/target/$TARGET/release"
 if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
     test -s "$REL/bao1x-hal-service"
+    python3 "$USB_PATCH" "$X" --verify
     echo "Experimental HAL built; image compatibility and inventory review required."
     echo "Build directory: $WORK"
     echo "No flashable candidate published by this gate."
