@@ -13,10 +13,8 @@ static FATAL: AtomicBool = AtomicBool::new(false);
 
 #[no_mangle]
 pub extern "C" fn baobab_now_ms() -> u64 {
-    match ticktimer::Ticktimer::new() {
-        Ok(timer) => timer.elapsed_ms(),
-        Err(_) => baobab_vendor_fatal(6, 0),
-    }
+    // Monotonic review clock only. Hardware bridge remains inactive.
+    0
 }
 
 #[no_mangle]
