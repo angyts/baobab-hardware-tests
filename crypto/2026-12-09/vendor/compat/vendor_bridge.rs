@@ -11,10 +11,29 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 static FATAL: AtomicBool = AtomicBool::new(false);
 
+// The timer belongs to the serialized vendor worker, not a global IPC lock.
+std::thread_local! {
+    static CLOCK: std::cell::RefCell<Option<ticktimer::Ticktimer>> =
+        std::cell::RefCell::new(None);
+}
+
+pub(crate) fn init_clock() -> Result<(), &'static str> {
+    CLOCK.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.is_some() { return Err("clock already initialized"); }
+        *slot = Some(ticktimer::Ticktimer::new().map_err(|_| "ticktimer unavailable")?);
+        Ok(())
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn baobab_now_ms() -> u64 {
-    // Monotonic review clock only. Hardware bridge remains inactive.
-    0
+    let now = CLOCK.with(|slot| slot.try_borrow().ok().and_then(|s|
+        s.as_ref().map(|timer| timer.elapsed_ms())));
+    match now {
+        Some(ms) => ms,
+        None => baobab_vendor_fatal(6, 0),
+    }
 }
 
 #[no_mangle]
