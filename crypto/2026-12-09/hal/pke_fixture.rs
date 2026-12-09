@@ -18,3 +18,10 @@ pub fn parameters() -> [u32; 25] {
 }
 
 pub fn check(output: &[u32; 8]) -> bool { output == &EXPECTED }
+
+// Public generator and 3G coordinates, LE words.
+pub const GX: [u32;8] = [0x16f81798, 0x59f2815b, 0x2dce28d9, 0x029bfcdb, 0xce870b07, 0x55a06295, 0xf9dcbbac, 0x79be667e];
+pub const GY: [u32;8] = [0xfb10d4b8, 0x9c47d08f, 0xa6855419, 0xfd17b448, 0x0e1108a8, 0x5da4fbfc, 0x26a3c465, 0x483ada77];
+pub const THREE_G_X: [u32;8] = [0xbce036f9, 0x8601f113, 0x836f99b0, 0xb531c845, 0xf89d5229, 0x49344f85, 0x9258c310, 0xf9308a01];
+pub const THREE_G_Y: [u32;8] = [0x84b8e672, 0x6cb9fd75, 0x34c2231b, 0x6500a999, 0x2a37f356, 0x0fe337e6, 0x632de814, 0x388f7b0f];
+pub const SCALAR: [u32;8] = [3,0,0,0,0,0,0,0];
