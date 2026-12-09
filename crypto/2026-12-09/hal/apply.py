@@ -22,6 +22,8 @@ modules = {
     "keccak_bench": here / "keccak_bench.rs",
     "service": here / "service.rs",
     "startup": here / "startup.rs",
+    "pke_fixture": here / "pke_fixture.rs",
+    "pke_driver": here / "pke_driver.rs",
 }
 # Keep the software reference independent; use upstream RustCrypto Keccak.
 manifest = src.parent / "Cargo.toml"
