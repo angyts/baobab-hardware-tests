@@ -36,4 +36,18 @@ for name, path in modules.items():
 main.write_text("".join("mod " + name + ";\n" for name in modules) +
     "\nfn keccak256(input: &[u8]) -> [u8;32] {\n    use sha3::Digest;\n    sha3::Keccak256::digest(input).into()\n}\n" + main.read_text())
 manifest.write_text(m.replace("[dependencies]", '[dependencies]\nsha3 = "=0.10.8"', 1))
-print("HAL sources staged for compilation only. Startup remains disabled pending ownership audit.")
+if "--enable-experimental-sce" in sys.argv[2:]:
+    anchor = "    servers::rtc::start_rtc_service();"
+    source = main.read_text()
+    if source.count(anchor) != 1:
+        raise SystemExit("Unexpected HAL startup anchor")
+    main.write_text(source.replace(anchor, anchor + """
+    // Experimental public fixtures only. Kernel page claims reject competing PIDs.
+    match unsafe { startup::start_exclusive() } {
+        Ok(()) => log::info!("Experimental SCE service startup requested"),
+        Err(e) => log::error!("Experimental SCE unavailable: {:?}", e),
+    }
+"""))
+    print("Experimental SCE startup enabled; physical qualification required.")
+else:
+    print("HAL sources staged for compilation only. Startup disabled.")
