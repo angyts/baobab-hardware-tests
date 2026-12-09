@@ -28,13 +28,12 @@ pub unsafe fn start_exclusive() -> Result<(), xous::Error> {
     let ram_addr = ram.as_ptr() as usize;
     let pke_addr = pke_regs.as_ptr() as usize;
     std::thread::spawn(move || {
-        let regs = unsafe { &mut *(reg_addr as *mut [u32;1024]) };
-        let ram = unsafe { &mut *(ram_addr as *mut [u32;1024]) };
-        let io = unsafe { MappedIo::from_owned_pages(regs, ram) };
-        // Reserve PKE resources now; execution remains disabled until the
-        // single-owner service and non-aliasing adapter are integrated.
-        log::info!("Experimental PKE register mapping acquired: {}", pke_addr != 0);
-        service::serve(ComboHash::new(io));
+        // Device memory is accessed through raw volatile pointers, never Rust
+        // references to shared RAM. Both adapters stay in this one service thread.
+        let mut token = ();
+        let io = unsafe { MappedIo::from_owned_pages(reg_addr as *mut u32, ram_addr as *mut u32) };
+        let pke = unsafe { crate::pke_driver::Pke::new(pke_addr as *mut u32, ram_addr as *mut u32, &mut token) };
+        service::serve(ComboHash::new(io), pke);
     });
     Ok(())
 }
