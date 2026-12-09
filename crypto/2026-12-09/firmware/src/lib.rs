@@ -1,3 +1,4 @@
+pub mod sce;
 pub mod cpu;
 pub mod runner;
 pub mod wallet;
