@@ -107,4 +107,65 @@ impl<'a> Pke<'a> {
         result
     }
 
+    // CPU copies public intermediate point words between the same segments
+    // used by vendor Ich_TranData. No software elliptic curve arithmetic.
+    fn transfer_point(&mut self, dest_word: usize) {
+        Self::fence();
+        for i in 0..24 {
+            unsafe {
+                let w = self.ram.add(0x1400/4+i).read_volatile();
+                self.ram.add(0xc00/4+dest_word+i).write_volatile(w);
+            }
+        }
+        Self::fence();
+    }
+
+    pub fn qualify_scalar(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
+        if self.quarantined { return Err(Fault::Quarantined); }
+        let result = (|| {
+            if self.csr.rf(reg::SFR_SRMFSM_MFSM) != 0 { return Err(Fault::Busy); }
+            // secp256k1 curve coefficient a=0, unlike modular multiply's d=p.
+            let mut params = pke_fixture::parameters();
+            params[8..16].fill(0);
+            self.csr.wo(reg::SFR_OPTNW, 256);
+            self.csr.wo(reg::SFR_OPTEW, 0);
+            self.csr.wo(reg::SFR_OPTLTX, 0);
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_PCON, 0);
+            for (i,w) in params.iter().enumerate() {
+                unsafe { self.ram.add(0x800/4+i).write_volatile(*w); }
+            }
+            self.execute(1, &mut now)?;
+            self.csr.wo(reg::SFR_OPTEW, 2);
+            for (i,w) in pke_fixture::SCALAR.iter().enumerate() {
+                unsafe { self.ram.add(0x800/4+i).write_volatile(*w); }
+            }
+            for (i,w) in pke_fixture::GX.iter().chain(pke_fixture::GY.iter()).enumerate() {
+                unsafe { self.ram.add(0xc00/4+i).write_volatile(*w); }
+            }
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_PKB, 0);
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_PIB0, 0);
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_POB, 0);
+            self.execute(4, &mut now)?;
+            self.transfer_point(0);
+            self.execute(6, &mut now)?;
+            self.transfer_point(24);
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_PIB1, 24);
+            self.execute(0x0b, &mut now)?;
+            self.transfer_point(0);
+            self.execute(7, &mut now)?;
+            let x: [u32;8] = core::array::from_fn(|i| unsafe {
+                self.ram.add(0x1400/4+i).read_volatile()
+            });
+            let y: [u32;8] = core::array::from_fn(|i| unsafe {
+                self.ram.add(0x1400/4+8+i).read_volatile()
+            });
+            if x != pke_fixture::THREE_G_X || y != pke_fixture::THREE_G_Y {
+                return Err(Fault::Incorrect);
+            }
+            Ok(())
+        })();
+        if result.is_err() { self.quarantined = true; }
+        result
+    }
+
 }
