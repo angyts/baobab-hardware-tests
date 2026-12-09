@@ -14,4 +14,8 @@ done
 "$CC" "${flags[@]}" -nostdlib -r vendor-combined.o -Wl,--start-group -lc -lgcc -Wl,--end-group -o vendor-runtime-review.o
 file vendor-runtime-review.o
 /usr/bin/nm -u vendor-runtime-review.o
+# Archive the combined runtime for an isolated Rust link review.
+AR="$("$CC" -print-prog-name=ar)"
+"$AR" rcs libbaobab_vendor.a vendor-runtime-review.o
+echo "Static archive: $PWD/libbaobab_vendor.a"
 echo "Review only: not a flashable image"
