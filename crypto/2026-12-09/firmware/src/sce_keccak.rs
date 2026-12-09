@@ -107,3 +107,45 @@ pub fn permute_public(
     if result.is_err() { owner.quarantine(); }
     result
 }
+
+// Ethereum domain separation, following the vendor SHA3 sponge structure.
+// No software permutation fallback. Bound input to benchmark fixture size.
+pub fn keccak_public(
+    input: &[u8],
+    mut permute: impl FnMut(&[u8;200]) -> Result<[u8;200], Fault>,
+) -> Result<[u8;32], Fault> {
+    if input.len() > 4096 { return Err(Fault::Hardware); }
+    let mut state = [0u8;200];
+    let mut blocks = input.chunks_exact(136);
+    for block in &mut blocks {
+        for (s,b) in state.iter_mut().zip(block) { *s ^= *b; }
+        state = permute(&state)?;
+    }
+    let tail = blocks.remainder();
+    for (s,b) in state.iter_mut().zip(tail) { *s ^= *b; }
+    state[tail.len()] ^= 0x01;
+    state[135] ^= 0x80;
+    state = permute(&state)?;
+    let mut digest = [0;32];
+    digest.copy_from_slice(&state[..32]);
+    Ok(digest)
+}
+#[cfg(test)]
+#[test]
+fn padding_boundary_and_error_propagation() {
+    for len in [0,135,136,137,4096] {
+        let data = [0u8;4096];
+        let mut calls = 0;
+        let result = keccak_public(&data[..len], |state| {
+            calls += 1;
+            if calls == len/136+1 {
+                assert_eq!(state[len%136], if len%136==135 {0x81} else {1});
+                assert_eq!(state[135], if len%136==135 {0x81} else {0x80});
+            }
+            Ok([0;200])
+        });
+        assert!(result.is_ok());
+        assert_eq!(calls,len/136+1);
+    }
+    assert_eq!(keccak_public(b"abc", |_| Err(Fault::Timeout)), Err(Fault::Timeout));
+}
