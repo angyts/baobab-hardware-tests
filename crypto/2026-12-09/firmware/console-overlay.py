@@ -24,6 +24,7 @@ patch = """        if let Some(line) = maybe_cmdline.as_ref() {
                 "crypto bench software" => Some(1),
                 "crypto bench cpu" => Some(2),
                 "crypto bench sce" => Some(3),
+                "crypto sce qualify pke" => Some(4),
                 _ => None,
             };
             if let Some(opcode) = opcode {
