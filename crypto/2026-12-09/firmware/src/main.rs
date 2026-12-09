@@ -25,7 +25,13 @@ fn main() {
                     }
                     1 => {
                         let result = runner::run(||timer.elapsed_ms(), |op,bytes,r|emit("software",op,bytes,r));
-                        if result.is_ok() { 1 } else { log::warn!("Software KAT failed: {:?}",result); 0 }
+                        match result {
+                            Ok(summary) => {
+                                log::info!("BENCH SUMMARY backend=software total={} passed={} failed={}",summary.total,summary.passed,summary.failed);
+                                if summary.failed == 0 { 1 } else { 0 }
+                            }
+                            Err(error) => { log::warn!("Software correctness preflight failed: {:?}",error); 0 }
+                        }
                     }
                     2 => {
                         #[cfg(all(target_arch="riscv32",feature="cpu-aes"))]
