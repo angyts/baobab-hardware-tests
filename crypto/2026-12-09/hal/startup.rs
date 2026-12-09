@@ -14,7 +14,9 @@ pub unsafe fn start_exclusive() -> Result<(), xous::Error> {
         xous::MemoryAddress::new(0x40020000), None, 4096, flags) {
         Ok(ram) => ram,
         Err(e) => {
-            xous::syscall::unmap_memory(regs)?;
+            // Peripheral register mappings may not be unmappable in Xous.
+            // Retain the claim until reboot; do not retry startup in this boot.
+            log::error!("SCE RAM claim failed; register claim retained until reboot: {:?}", e);
             return Err(e);
         }
     };
