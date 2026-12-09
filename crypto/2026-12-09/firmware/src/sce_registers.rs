@@ -30,12 +30,15 @@ impl<I: OwnerIo> ComboHashOwner for ComboHash<I> {
         self.io.write_message(words)
     }
     fn configure_permutation(&mut self) -> Result<(), Fault> {
-        self.io.write_reg(4,0)?;
-        self.io.write_reg(5,0)?;
-        self.io.write_reg(12,0)?;
-        self.io.write_reg(13,0)?;
-        self.io.write_reg(6,0)?;
-        self.io.write_reg(0,6)
+        // ComboHash offsets from bao1x_peri.svd.
+        // Segment pointer fields are segment IDs/offsets, not raw MMIO addresses.
+        self.io.write_reg(0x30 / 4, 0x400)?;
+        self.io.write_reg(0x34 / 4, 0x600)?;
+        self.io.write_reg(0x10 / 4, 0)?;
+        self.io.write_reg(0x14 / 4, 0)?;
+        self.io.write_reg(0x18 / 4, 0)?;
+        self.io.write_reg(0x1c / 4, 0x40)?;
+        self.io.write_reg(0x00 / 4, 6)
     }
     fn start(&mut self) -> Result<(), Fault> { self.io.write_reg(1,0x5a) }
     fn read_output(&mut self) -> Result<[u32;50], Fault> { self.io.read_hash_output() }
