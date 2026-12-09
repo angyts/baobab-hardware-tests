@@ -23,6 +23,17 @@ cpu-aes = ["dep:xous-aes"]
 [target.'cfg(all(target_arch = "riscv32", target_os = "xous"))'.dependencies]
 xous-aes = { package = "aes", git = "https://github.com/betrusted-io/xous-core", rev = "ce9a96e16c18aaff69a3a17635c177c3e4026df6", features = ["bao1x"], optional = true }
 
+[target.'cfg(target_os = "xous")'.dependencies]
+xous = "0.9.71"
+xous-names = { package = "xous-api-names", version = "0.9.73" }
+ticktimer = { package = "xous-api-ticktimer", version = "0.9.72" }
+log-server = { package = "xous-api-log", version = "0.1.71" }
+log = "0.4.14"
+
+[patch.crates-io.xous]
+git = "https://github.com/betrusted-io/xous-core"
+rev = "ce9a96e16c18aaff69a3a17635c177c3e4026df6"
+
 [profile.release]
 opt-level = "s"
 codegen-units = 1
