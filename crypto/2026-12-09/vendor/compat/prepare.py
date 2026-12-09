@@ -36,7 +36,7 @@ for name, register, mask, stage in (
     pattern = r"(?m)^#define " + name + r"\(\)[^\n]*\\\n(?:[^\n]*\\\n)*[^\n]*"
     replacement = ("#define " + name + "() do { baobab_wait_bits(&" +
                    register + ", " + mask + ", " + stage + "); " +
-                   register + " |= " + mask + "; } while (0)")
+                   register + (" = " if name == "SCE_PKE_DONE" else " |= ") + mask + "; } while (0)")
     source, count = re.subn(pattern, lambda _: replacement, source)
     if count != 1:
         raise SystemExit("Unexpected vendor wait macro: " + name)
