@@ -39,7 +39,15 @@ fn main() {
                         #[cfg(not(all(target_arch="riscv32",feature="cpu-aes")))]
                         { log::warn!("CPU AES unavailable"); 0 }
                     }
-                    3 => { sce::capabilities(|op,status|log::info!("SCE {} {:?}",op,status)); 0 }
+                    3 => {
+                        match names.request_connection("_BaoBAB SCE Bench_") {
+                            Ok(cid) => match xous::send_message(cid, xous::Message::new_blocking_scalar(1,0,0,0,0)) {
+                                Ok(xous::Result::Scalar1(1)) => 1,
+                                other => { log::warn!("SCE HAL benchmark failed: {:?}",other); 0 }
+                            },
+                            Err(_) => { log::warn!("SCE HAL unavailable; no fallback"); 0 }
+                        }
+                    }
                     _ => 0
                 }
             };
