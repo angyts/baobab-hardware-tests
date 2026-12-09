@@ -35,3 +35,12 @@ pub unsafe fn report_owned_control(base: *const u32) -> bool {
         s.clocks & 1 != 0, s.clocks & 4 != 0, s.preliminary_ready());
     s.preliminary_ready()
 }
+
+/// Diagnostic-only claim. Caller must verify platform ownership before calling.
+/// No writable mapping is requested. Retain the claim until reboot.
+pub unsafe fn claim_and_report() -> Result<bool, xous::Error> {
+    let page = xous::syscall::map_memory(
+        xous::MemoryAddress::new(0x40028000), None, 4096,
+        xous::MemoryFlags::R)?;
+    Ok(unsafe { report_owned_control(page.as_ptr() as *const u32) })
+}
