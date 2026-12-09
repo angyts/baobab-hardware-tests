@@ -26,7 +26,12 @@ modules = {
     "pke_driver": here / "pke_driver.rs",
 }
 # Opt-in compile/link review only; never activate vendor hardware.
-vendor_review = "--vendor-link-review" in sys.argv[2:]
+vendor_start = "--enable-vendor-sce" in sys.argv[2:]
+if vendor_start and ("--vendor-link-review" in sys.argv[2:] or "--enable-experimental-sce" in sys.argv[2:]):
+    raise SystemExit("Select exactly one SCE mode")
+if vendor_start and "--acknowledge-unqualified-hardware" not in sys.argv[2:]:
+    raise SystemExit("Vendor startup requires explicit experimental hardware acknowledgement")
+vendor_review = "--vendor-link-review" in sys.argv[2:] or vendor_start
 if vendor_review:
     if "--enable-experimental-sce" in sys.argv[2:]:
         raise SystemExit("Vendor link review cannot enable SCE startup")
@@ -70,7 +75,20 @@ static VENDOR_MUL_REVIEW: unsafe extern "C" fn(*const u32, *const u32, *const u3
 #[used]
 static VENDOR_LINK_REVIEW: unsafe extern "C" fn(extern "C" fn(), *mut u32, *mut u32) -> i32 = baobab_vendor_run;
 """)
-if "--enable-experimental-sce" in sys.argv[2:]:
+if vendor_start:
+    anchor = "    servers::rtc::start_rtc_service();"
+    source = main.read_text()
+    if source.count(anchor) != 1:
+        raise SystemExit("Unexpected HAL startup anchor")
+    main.write_text(source.replace(anchor, anchor + """
+    // Public fixtures only; no automatic cryptographic operation.
+    match unsafe { vendor_unified::start_exclusive() } {
+        Ok(()) => log::info!("Experimental vendor SCE startup requested"),
+        Err(e) => log::error!("Experimental vendor SCE unavailable: {:?}", e),
+    }
+"""))
+    print("Unqualified experimental vendor startup staged; not approved for flashing.")
+elif "--enable-experimental-sce" in sys.argv[2:]:
     anchor = "    servers::rtc::start_rtc_service();"
     source = main.read_text()
     if source.count(anchor) != 1:
