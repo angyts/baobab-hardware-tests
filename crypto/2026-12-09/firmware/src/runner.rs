@@ -5,7 +5,8 @@ pub fn run(mut clock: impl FnMut() -> u64, mut emit: impl FnMut(&str, usize, Res
     crypto::wallet::kat()?;
     macro_rules! bench {
         ($name:expr, $bytes:expr, $batch:expr, $op:expr) => {{
-            let result = timing::measure($batch, 1, &mut clock, || $op);
+            let result = timing::calibrate(1, &mut clock, || $op)
+                .and_then(|batch| timing::measure(batch, 1, &mut clock, || $op));
             emit($name, $bytes, result);
         }};
     }
