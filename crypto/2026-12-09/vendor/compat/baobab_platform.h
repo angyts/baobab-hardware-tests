@@ -11,6 +11,7 @@ extern uintptr_t baobab_sce_hash, baobab_sce_pke, baobab_sce_aes, baobab_sce_alu
 #elif defined(BAOBAB_HOST_SYNTAX_REVIEW)
 /* Intentionally unresolved: syntax review only, never executable. */
 void baobab_host_review_barrier(void);
+#define asm __asm__
 #define __DMB() baobab_host_review_barrier()
 #define __DSB() baobab_host_review_barrier()
 #define __ISB() baobab_host_review_barrier()
