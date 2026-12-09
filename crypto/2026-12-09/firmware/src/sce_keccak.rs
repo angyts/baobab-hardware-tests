@@ -60,3 +60,50 @@ fn vendor_lane_order() {
     assert_eq!(words[1], 0x03020100);
     assert_eq!(decode_state(&words), state);
 }
+
+// The owner implements these operations using its exclusive mapped resources.
+// No ordinary application mapping, global reset, or security mode change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fault { Busy, Timeout, Hardware, StaleCompletion, Quarantined }
+pub trait ComboHashOwner {
+    fn idle(&mut self) -> Result<bool, Fault>;
+    fn clear_local_completion(&mut self) -> Result<(), Fault>;
+    fn completed(&mut self) -> Result<bool, Fault>;
+    fn load_message(&mut self, words: &[u32;50]) -> Result<(), Fault>;
+    // Vendor sequence: count=0, first=false, message/output offsets=0,
+    // endian options=0, function=SHA3 (6).
+    fn configure_permutation(&mut self) -> Result<(), Fault>;
+    fn start(&mut self) -> Result<(), Fault>;
+    fn read_output(&mut self) -> Result<[u32;50], Fault>;
+    fn quarantine(&mut self);
+}
+/// Public fixture only. A failed transaction quarantines the owner;
+/// recovery must be reviewed separately, never a global reset.
+pub fn permute_public(
+    owner: &mut impl ComboHashOwner,
+    state: &[u8;200],
+    mut now_ms: impl FnMut()->u64,
+) -> Result<[u8;200], Fault> {
+    if !owner.idle()? { return Err(Fault::Busy); }
+    let result = (|| {
+        owner.clear_local_completion()?;
+        if owner.completed()? { return Err(Fault::StaleCompletion); }
+        owner.load_message(&encode_state(state))?;
+        owner.configure_permutation()?;
+        let start = now_ms();
+        owner.start()?;
+        for _ in 0..100_000 {
+            if now_ms().checked_sub(start).ok_or(Fault::Hardware)? >= 100 {
+                return Err(Fault::Timeout);
+            }
+            if owner.completed()? {
+                let output = owner.read_output()?;
+                owner.clear_local_completion()?;
+                return Ok(decode_state(&output));
+            }
+        }
+        Err(Fault::Timeout)
+    })();
+    if result.is_err() { owner.quarantine(); }
+    result
+}
