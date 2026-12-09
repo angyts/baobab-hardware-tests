@@ -33,6 +33,7 @@ impl<'a> Pke<'a> {
         Self::fence();
         for _ in 0..1_000_000 {
             if now().checked_sub(start).ok_or(Fault::Clock)? >= 1000 {
+                log::error!("PKE deadline opcode={:#x} flags={:#x} fsm={:#x}", op, self.csr.r(reg::SFR_FR), self.csr.r(reg::SFR_SRMFSM));
                 return Err(Fault::Timeout);
             }
             if self.csr.rf(reg::SFR_FR_MFSM_DONE) != 0 &&
@@ -43,6 +44,7 @@ impl<'a> Pke<'a> {
                 return Ok(());
             }
         }
+        log::error!("PKE timeout opcode={:#x} flags={:#x} fsm={:#x}", op, self.csr.r(reg::SFR_FR), self.csr.r(reg::SFR_SRMFSM));
         Err(Fault::Timeout)
     }
     fn init_modulus(&mut self, now: &mut impl FnMut() -> u64) -> Result<(), Fault> {
