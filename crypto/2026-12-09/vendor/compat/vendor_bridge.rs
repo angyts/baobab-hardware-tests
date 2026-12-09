@@ -38,8 +38,21 @@ pub extern "C" fn baobab_now_ms() -> u64 {
 
 #[no_mangle]
 pub extern "C" fn baobab_vendor_log_format(_format: *const c_char) {
-    // Do not dereference foreign pointers in the compile-review bridge.
+    // Generic vendor printf messages remain suppressed: no operand logging.
     log::info!("Vendor diagnostic callback");
+}
+
+#[no_mangle]
+pub extern "C" fn baobab_vendor_log_stage(stage: u32) {
+    let message = match stage {
+        1 => "cache workaround start",
+        2 => "cache workaround complete",
+        3 => "curve initialization complete",
+        4 => "scalar multiplication complete",
+        5 => "known-answer verification passed",
+        _ => "unknown public qualification stage",
+    };
+    log::info!("Vendor PKE stage={} {}", stage, message);
 }
 
 #[no_mangle]
