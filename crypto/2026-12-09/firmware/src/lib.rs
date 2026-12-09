@@ -1,3 +1,4 @@
+pub mod wallet;
 pub mod curve;
 pub mod mac;
 pub mod timing;
