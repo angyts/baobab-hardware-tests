@@ -26,3 +26,19 @@ impl Unified {
         ok
     }
 }
+
+/// Experimental service entry point. Not called by link-review startup.
+/// Caller must establish all activation gates before registration.
+pub unsafe fn serve(owner: OwnedSce) {
+    let mut dispatcher = unsafe { Unified::new(owner) };
+    let names = xous_names::XousNames::new().expect("names");
+    let sid = names.register_name(crate::service::SERVER, None).expect("SCE benchmark name");
+    log::info!("Unified public SCE benchmark service registered");
+    loop {
+        let msg = xous::receive_message(sid).expect("receive");
+        if let xous::Message::BlockingScalar(s) = &msg.body {
+            let ok = unsafe { dispatcher.dispatch(s.id, [s.arg1, s.arg2, s.arg3, s.arg4]) };
+            let _ = xous::return_scalar(msg.sender, usize::from(ok));
+        }
+    }
+}
