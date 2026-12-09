@@ -45,4 +45,6 @@ shutil.copy2(vendor / "compat" / "bounded_wait.h", out)
 shutil.copy2(vendor / "compat" / "fault_boundary.c", out)
 header.write_text('#include "baobab_platform.h"\n' + source)
 shutil.copy2(vendor / "compat" / "baobab_platform.h", out)
-print("Staged address adaptation only; NOT approved for execution")
+for name in ("daric.h", "daric_util.h", "daric_hal_atimer.h", "platform_time.c"):
+    shutil.copy2(vendor / "compat" / name, out)
+print("Staged address and platform adaptation; NOT approved for execution")
