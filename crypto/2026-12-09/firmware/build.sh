@@ -11,6 +11,13 @@ echo "Independent build directory: $WORK"
 git clone https://github.com/betrusted-io/xous-core "$WORK/xous"
 git -C "$WORK/xous" checkout --detach "$REV"
 X="$WORK/xous"
+# Stage SCE before the console overlay dirties the independent checkout.
+if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+    if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
+        echo "Choose either activated HAL build or compile-only review"; exit 1
+    fi
+    python3 "$HERE/../hal/apply.py" "$X" --enable-experimental-sce
+fi
 python3 "$HERE/console-overlay.py" "$X"
 # Compile-only HAL review in a separate clean checkout; never publish this
 # as an SCE-enabled candidate. Startup is intentionally not activated.
@@ -43,6 +50,13 @@ test -s "$ELF"
  fi
 )
 REL="$X/target/$TARGET/release"
+if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+    test -s "$REL/bao1x-hal-service"
+    echo "Experimental HAL built; image compatibility and inventory review required."
+    echo "Build directory: $WORK"
+    echo "No flashable candidate published by this gate."
+    exit 0
+fi
 test -s "$REL/dabao-console"
 # Conservative compatibility gate: do not publish if the matching images differ.
 for f in xous.uf2 loader.uf2; do
