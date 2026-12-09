@@ -20,7 +20,18 @@ if [[ "${ENABLE_CPU_AES:-0}" == 1 ]]; then FEATURES+=(--features cpu-aes); fi
 (cd "$HERE" && CARGO_TARGET_DIR="$WORK/bench-target" cargo build --release --target "$TARGET" "${FEATURES[@]}")
 ELF="$WORK/bench-target/$TARGET/release/baobab-crypto-bench"
 test -s "$ELF"
-(cd "$X" && cargo xtask dabao dabao-console --no-timestamp)
+(cd "$X"
+ if ! cargo xtask dabao dabao-console --no-timestamp; then
+   A="$X/target/$TARGET/release/build/SVD_PATH"
+   B="$X/target/$TARGET/release/build/utralib/SVD_PATH"
+   if [[ ! -f "$A" && -f "$B" ]]; then
+     cp "$B" "$A"
+     cargo xtask dabao dabao-console --no-timestamp
+   else
+     exit 1
+   fi
+ fi
+)
 REL="$X/target/$TARGET/release"
 test -s "$REL/dabao-console"
 # Conservative compatibility gate: do not publish if the matching images differ.
