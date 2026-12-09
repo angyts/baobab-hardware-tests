@@ -56,3 +56,5 @@ start = s.index("    ASSERT_4BYTE_ALIGNED(address);")
 end = s.index("\n}", start)
 s = s[:start] + "    baobab_vendor_fault(4, 0); /* external DMA prohibited */" + s[end:]
 sdma.write_text(s)
+
+shutil.copy2(vendor / "compat" / "diagnostics.c", out)
