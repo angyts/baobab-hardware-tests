@@ -149,3 +149,26 @@ fn padding_boundary_and_error_propagation() {
     }
     assert_eq!(keccak_public(b"abc", |_| Err(Fault::Timeout)), Err(Fault::Timeout));
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QualificationError { Transport(Fault), ZeroState, Digest(usize) }
+
+/// Requires a real authorized hardware permutation callback on target.
+/// Software comparison is a reference only, never a fallback.
+pub fn qualify(mut permute: impl FnMut(&[u8;200])->Result<[u8;200],Fault>)
+    -> Result<(),QualificationError> {
+    let zero = permute(&[0;200]).map_err(QualificationError::Transport)?;
+    if !check_zero_output(&zero) { return Err(QualificationError::ZeroState); }
+    let data = [0x5a;4096];
+    for len in [0,3,135,136,137,256,1024,4096] {
+        let input = &data[..len];
+        let actual = keccak_public(input, &mut permute).map_err(QualificationError::Transport)?;
+        if actual != crate::keccak256(input) { return Err(QualificationError::Digest(len)); }
+    }
+    Ok(())
+}
+#[cfg(test)]
+#[test]
+fn qualification_rejects_zero_output() {
+    assert_eq!(qualify(|_| Ok([0;200])), Err(QualificationError::ZeroState));
+}
