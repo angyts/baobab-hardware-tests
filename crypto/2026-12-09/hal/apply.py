@@ -50,11 +50,14 @@ if vendor_review:
 // Link-review symbol only; never invoke the vendor operation.
 #[link(name = "baobab_vendor", kind = "static")]
 extern "C" {
+    fn baobab_qualify_three_g(stage: *mut u32, status: *mut u32) -> i32;
     fn ecc_PointMul(k: *const u8, point: *const u32, out: *mut u32, bits: u16);
     fn ecc_init(bits: u16, curve: u8) -> bool;
     fn curve_modular_mul(n: *const u32, x: *const u32, y: *const u32, out: *mut u32, bits: u16);
     fn baobab_vendor_run(operation: extern "C" fn(), stage: *mut u32, status: *mut u32) -> i32;
 }
+#[used]
+static VENDOR_QUALIFY_REVIEW: unsafe extern "C" fn(*mut u32, *mut u32) -> i32 = baobab_qualify_three_g;
 #[used]
 static VENDOR_ECC_REVIEW: unsafe extern "C" fn(*const u8, *const u32, *mut u32, u16) = ecc_PointMul;
 #[used]
