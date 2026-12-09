@@ -1,0 +1,47 @@
+#[cfg(target_os = "xous")]
+fn main() {
+    use baobab_crypto_bench::{runner, cpu, sce, timing::{Report, Error}};
+    log_server::init_wait().expect("log service");
+    log::set_max_level(log::LevelFilter::Info);
+    let names = xous_names::XousNames::new().expect("names");
+    let sid = names.register_name("_BaoBAB Crypto Bench_", None).expect("register");
+    let timer = ticktimer::Ticktimer::new().expect("timer");
+    fn emit(backend: &str, op: &str, bytes: usize, result: Result<Report, Error>) {
+        match result {
+            Ok(r) => log::info!("BENCH backend={} op={} bytes={} batch={} median_ms={} p95_ms={} max_ms={} raw_ms={:?}", backend,op,bytes,r.iterations,r.median_ms,r.p95_ms,r.max_ms,r.raw_ms),
+            Err(e) => log::warn!("BENCH backend={} op={} error={:?}",backend,op,e),
+        }
+    }
+    log::info!("Crypto benchmark ready; no automatic tests");
+    loop {
+        let msg = xous::receive_message(sid).expect("receive");
+        if let xous::Message::BlockingScalar(s) = &msg.body {
+            let reply = if [s.arg1,s.arg2,s.arg3,s.arg4] != [0;4] { 0 } else {
+                match s.id {
+                    0 => {
+                        log::info!("CPU AES compiled={}",cpu::AES_COMPILED);
+                        sce::capabilities(|op,status| log::info!("SCE {} {:?}",op,status));
+                        1
+                    }
+                    1 => {
+                        let result = runner::run(||timer.elapsed_ms(), |op,bytes,r|emit("software",op,bytes,r));
+                        if result.is_ok() { 1 } else { log::warn!("Software KAT failed: {:?}",result); 0 }
+                    }
+                    2 => {
+                        #[cfg(all(target_arch="riscv32",feature="cpu-aes"))]
+                        { if cpu::run(||timer.elapsed_ms(),|op,bytes,r|emit("cpu",op,bytes,r)).is_ok() {1} else {0} }
+                        #[cfg(not(all(target_arch="riscv32",feature="cpu-aes")))]
+                        { log::warn!("CPU AES unavailable"); 0 }
+                    }
+                    3 => { sce::capabilities(|op,status|log::info!("SCE {} {:?}",op,status)); 0 }
+                    _ => 0
+                }
+            };
+            let _ = xous::return_scalar(msg.sender,reply);
+        }
+    }
+}
+#[cfg(not(target_os = "xous"))]
+fn main() {
+    eprintln!("Host build: use cargo test; physical timing requires Xous");
+}
