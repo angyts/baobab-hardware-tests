@@ -12,6 +12,16 @@ git clone https://github.com/betrusted-io/xous-core "$WORK/xous"
 git -C "$WORK/xous" checkout --detach "$REV"
 X="$WORK/xous"
 python3 "$HERE/console-overlay.py" "$X"
+# Compile-only HAL review in a separate clean checkout; never publish this
+# as an SCE-enabled candidate. Startup is intentionally not activated.
+if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
+    H="$WORK/hal-review"
+    git -C "$X" worktree add --detach "$H" "$REV"
+    python3 "$HERE/../hal/apply.py" "$H"
+    (cd "$H" && cargo xtask install-toolkit && cargo check --release --target "$TARGET" -p bao1x-hal-service --features board-dabao)
+    echo "HAL compile review complete; no firmware packaged or flashed."
+    exit 0
+fi
 unset CARGO_TARGET_DIR
 (cd "$X" && cargo xtask install-toolkit)
 (cd "$HERE" && CARGO_TARGET_DIR="$WORK/bench-target" cargo test)
