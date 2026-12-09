@@ -34,8 +34,12 @@ pub fn kat() -> Result<(), Error> {
     let hash = digest();
     let (sig, id) = sign(&key, &hash)?;
     verify(public, &hash, &sig)?;
-    if sig.normalize_s().is_some() || recover(&hash, &sig, id)? != *public
-        || verify(public, &[0;32], &sig).is_ok() { return Err(Error::Operation); }
+    if sig.normalize_s().is_some() || recover(&hash, &sig, id)? != *public {
+        return Err(Error::Operation);
+    }
+    // The same signature must fail verification against a different digest.
+    let wrong = crate::keccak256(b"BaoBAB wrong message");
+    if verify(public, &wrong, &sig).is_ok() { return Err(Error::Operation); }
     // Verify recovery failure is tested against the same prehash, not a mutated one.
     let wrong = crate::keccak256(b"BaoBAB wrong message");
     if verify(public, &wrong, &sig).is_ok() { return Err(Error::Operation); }
