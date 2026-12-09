@@ -40,6 +40,12 @@ for name, register, mask, stage in (
     source, count = re.subn(pattern, lambda _: replacement, source)
     if count != 1:
         raise SystemExit("Unexpected vendor wait macro: " + name)
+# Bound internal DMA completion; acknowledge only the requested W1C bit.
+pattern = r"(?m)^#define SCE_SDMA_DONE\(t\)[^\n]*\\\n(?:[^\n]*\\\n)*[^\n]*"
+replacement = "#define SCE_SDMA_DONE(t) do { baobab_wait_bits(&REG_SCE_CTRL_DONEFR, (t), 7); REG_SCE_CTRL_DONEFR = (t); } while (0)"
+source, count = re.subn(pattern, lambda _: replacement, source)
+if count != 1:
+    raise SystemExit("Unexpected vendor DMA wait macro")
 source = '#include "bounded_wait.h"\n' + source
 shutil.copy2(vendor / "compat" / "bounded_wait.h", out)
 shutil.copy2(vendor / "compat" / "fault_boundary.c", out)
