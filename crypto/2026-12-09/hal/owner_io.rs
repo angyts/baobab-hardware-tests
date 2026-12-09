@@ -7,7 +7,7 @@ use crate::sce_registers::OwnerIo;
 pub struct MappedIo<'a> {
     regs: NonNull<u32>,
     ram: NonNull<u32>,
-    _exclusive: PhantomData<&'a mut [u32]>,
+    _exclusive: PhantomData<&'a mut ()>,
 }
 impl<'a> MappedIo<'a> {
     /// # Safety
@@ -16,10 +16,10 @@ impl<'a> MappedIo<'a> {
     /// Both pointers must be aligned, valid device mappings of at least 4096
     /// bytes. RAM points to the page containing MSG at +0x400 and HOUT at +0x600.
     /// No other engine may use overlapping RAM during this transaction.
-    pub unsafe fn from_owned_pages(regs: &'a mut [u32;1024], ram: &'a mut [u32;1024]) -> Self {
+    pub unsafe fn from_owned_pages(regs: *mut u32, ram: *mut u32) -> Self {
         Self {
-            regs: NonNull::from(&mut regs[0]),
-            ram: NonNull::from(&mut ram[0]),
+            regs: NonNull::new(regs).expect("register mapping"),
+            ram: NonNull::new(ram).expect("RAM mapping"),
             _exclusive: PhantomData,
         }
     }
