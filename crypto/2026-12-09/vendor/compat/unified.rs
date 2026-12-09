@@ -42,3 +42,12 @@ pub unsafe fn serve(owner: OwnedSce) {
         }
     }
 }
+
+/// Experimental startup entry; caller must establish platform activation gates.
+/// Never start alongside the legacy SCE service.
+pub unsafe fn start_exclusive() -> Result<(), xous::Error> {
+    let owner = unsafe { OwnedSce::acquire()? };
+    log::info!("Vendor SCE mappings acquired; explicit public requests only");
+    std::thread::spawn(move || unsafe { serve(owner) });
+    Ok(())
+}
