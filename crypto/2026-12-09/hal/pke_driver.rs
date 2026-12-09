@@ -45,10 +45,7 @@ impl<'a> Pke<'a> {
         }
         Err(Fault::Timeout)
     }
-    pub fn qualify_mul(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
-        if self.quarantined { return Err(Fault::Quarantined); }
-        let result = (|| {
-            if self.csr.rf(reg::SFR_SRMFSM_MFSM) != 0 { return Err(Fault::Busy); }
+    fn init_modulus(&mut self, now: &mut impl FnMut() -> u64) -> Result<(), Fault> {
             self.csr.wo(reg::SFR_OPTNW, 256);
             self.csr.wo(reg::SFR_OPTEW, 0);
             self.csr.wo(reg::SFR_OPTLTX, 0);
@@ -56,7 +53,14 @@ impl<'a> Pke<'a> {
             for (i,w) in pke_fixture::parameters().iter().enumerate() {
                 unsafe { self.ram.add(0x800/4+i).write_volatile(*w); }
             }
-            self.execute(1, &mut now)?;
+            self.execute(1, now)?;
+        Ok(())
+    }
+    pub fn qualify_mul(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
+        if self.quarantined { return Err(Fault::Quarantined); }
+        let result = (|| {
+            if self.csr.rf(reg::SFR_SRMFSM_MFSM) != 0 { return Err(Fault::Busy); }
+            self.init_modulus(&mut now)?;
             for (i,w) in pke_fixture::X.iter().chain(pke_fixture::Y.iter()).enumerate() {
                 unsafe { self.ram.add(0xc00/4+i).write_volatile(*w); }
             }
@@ -76,8 +80,10 @@ impl<'a> Pke<'a> {
     /// Public fixture: inverse of p-1 is p-1. Reinitialize using the
     /// already qualified field configuration before issuing ECINV.
     pub fn qualify_inv(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
-        self.qualify_mul(&mut now)?;
+        if self.quarantined { return Err(Fault::Quarantined); }
         let result = (|| {
+            if self.csr.rf(reg::SFR_SRMFSM_MFSM) != 0 { return Err(Fault::Busy); }
+            self.init_modulus(&mut now)?;
             for (i,w) in pke_fixture::X.iter().enumerate() {
                 unsafe { self.ram.add(0xc00/4+i).write_volatile(*w); }
             }
