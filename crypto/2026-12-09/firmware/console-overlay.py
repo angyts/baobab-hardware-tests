@@ -44,6 +44,9 @@ target = root / path
 if target.read_bytes() not in (original, expected):
     raise SystemExit("Unexpected console modifications")
 dirty = git("status", "--porcelain", "--untracked-files=no").decode().splitlines()
-if any(line != " M " + path for line in dirty):
+allowed = {" M " + path}
+if "--with-sce" in sys.argv[2:]:
+    allowed.update({" M services/bao1x-hal-service/src/main.rs", " M services/bao1x-hal-service/Cargo.toml"})
+if any(line not in allowed for line in dirty):
     raise SystemExit("Unexpected tracked modifications")
 target.write_bytes(expected)
