@@ -31,7 +31,7 @@ pub fn address(key: &VerifyingKey) -> [u8;20] {
 /// curve invariant into one opaque Operation error.
 pub fn check_public_key() -> Result<(), Error> {
     let public = fixture_key()?.verifying_key().to_encoded_point(false);
-    if crate::matches_hex(public.as_bytes(), "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817984483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8") {
+    if crate::matches_hex(public.as_bytes(), "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8") {
         Ok(())
     } else { Err(Error::Operation) }
 }
