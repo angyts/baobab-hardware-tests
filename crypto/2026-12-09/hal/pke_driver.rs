@@ -73,4 +73,38 @@ impl<'a> Pke<'a> {
         if result.is_err() { self.quarantined = true; }
         result
     }
+    /// Public fixture: inverse of p-1 is p-1. Reinitialize using the
+    /// already qualified field configuration before issuing ECINV.
+    pub fn qualify_inv(&mut self, mut now: impl FnMut() -> u64) -> Result<(), Fault> {
+        self.qualify_mul(&mut now)?;
+        let result = (|| {
+            for (i,w) in pke_fixture::X.iter().enumerate() {
+                unsafe { self.ram.add(0xc00/4+i).write_volatile(*w); }
+            }
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_PIB0, 0);
+            self.csr.wo(reg::SFR_SEGPTR_PTRID_POB, 0);
+            self.execute(8, &mut now)?;
+            let start = now();
+            let mut ready = false;
+            for _ in 0..1_000_000 {
+                if now().checked_sub(start).ok_or(Fault::Clock)? >= 1000 {
+                    break;
+                }
+                if self.csr.rf(reg::SFR_SRMFSM_MODINVREADY) != 0 {
+                    ready = true;
+                    break;
+                }
+            }
+            if !ready { return Err(Fault::Timeout); }
+            Self::fence();
+            let output: [u32;8] = core::array::from_fn(|i| unsafe {
+                self.ram.add(0x1400/4+i).read_volatile()
+            });
+            if output != pke_fixture::X { return Err(Fault::Incorrect); }
+            Ok(())
+        })();
+        if result.is_err() { self.quarantined = true; }
+        result
+    }
+
 }
