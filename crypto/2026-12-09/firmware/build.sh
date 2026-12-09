@@ -40,6 +40,25 @@ if [[ "${HAL_COMPILE_REVIEW:-0}" == 1 ]]; then
     echo "HAL compile review complete; no firmware packaged or flashed."
     exit 0
 fi
+# Full vendor link review remains isolated from hardware activation and packaging.
+if [[ "${VENDOR_LINK_REVIEW:-0}" == 1 ]]; then
+    if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 ]]; then
+        echo "Vendor review cannot enable experimental SCE startup"; exit 1
+    fi
+    H="$WORK/vendor-hal-review"
+    D="$WORK/vendor-runtime"
+    git -C "$X" worktree add --detach "$H" "$REV"
+    bash "$HERE/../vendor/compat/build-review.sh" "$D"
+    python3 "$HERE/../hal/apply.py" "$H" --vendor-link-review
+    (cd "$H" && cargo xtask install-toolkit && cargo rustc --release --target "$TARGET" -p bao1x-hal-service --bin bao1x-hal-service --features board-dabao,utralib/std -- -L "native=$D")
+    ELF="$H/target/$TARGET/release/bao1x-hal-service"
+    test -s "$ELF"
+    for symbol in baobab_qualify_three_g bn_mult_mod_EX ecc_init ecc_PointMul; do
+        /usr/bin/nm "$ELF" | grep -E "[[:space:]]T[[:space:]]${symbol}$"
+    done
+    echo "Vendor link review complete; no hardware activation or firmware packaging."
+    exit 0
+fi
 unset CARGO_TARGET_DIR
 (cd "$X" && cargo xtask install-toolkit)
 (cd "$HERE" && CARGO_TARGET_DIR="$WORK/bench-target" cargo test)
