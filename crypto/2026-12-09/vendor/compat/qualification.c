@@ -4,6 +4,7 @@
 #include "pke_curve.h"
 #include "bounded_wait.h"
 
+extern void baobab_vendor_log_format(const char *format);
 extern int baobab_vendor_run(void (*operation)(void), uint32_t *stage, uint32_t *status);
 
 static void qualify_three_g(void) {
@@ -16,9 +17,13 @@ static void qualify_three_g(void) {
         0x2a37f356, 0x0fe337e6, 0x632de814, 0x388f7b0f
     };
     /* Original vendor cache workaround; remains inside C fault boundary. */
+    baobab_vendor_log_format("PKE cache workaround start");
     bn_mult_mod_EX();
+    baobab_vendor_log_format("PKE cache workaround complete");
     if (!ecc_init(0, SECP256K1)) baobab_vendor_fault(9, 1);
+    baobab_vendor_log_format("PKE curve initialization complete");
     ecc_PointMul_Base((const uint8_t *)scalar, out, CURVE_256);
+    baobab_vendor_log_format("PKE scalar multiplication complete");
     if (memcmp(out, expected, sizeof(out)) != 0)
         baobab_vendor_fault(9, 2);
 }
