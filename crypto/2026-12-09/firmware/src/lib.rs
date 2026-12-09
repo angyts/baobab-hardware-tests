@@ -1,3 +1,4 @@
+pub mod sce_registers;
 pub mod sce_keccak;
 pub mod sce;
 pub mod cpu;
