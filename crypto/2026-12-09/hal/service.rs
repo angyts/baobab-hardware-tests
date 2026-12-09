@@ -17,6 +17,7 @@ pub fn serve(mut owner: ComboHash<MappedIo<'_>>, mut pke: crate::pke_driver::Pke
                 let ok = hash_ok && pke.qualify_mul(|| timer.elapsed_ms()).map_err(|e| log::error!("PKE mul: {:?}", e)).is_ok()
                     && pke.qualify_inv(|| timer.elapsed_ms()).map_err(|e| log::error!("PKE inv: {:?}", e)).is_ok()
                     && pke.qualify_scalar(|| timer.elapsed_ms()).map_err(|e| log::error!("PKE scalar: {:?}", e)).is_ok();
+                let ok = ok && pke.qualify_full_scalar(|| timer.elapsed_ms()).map_err(|e| log::error!("PKE full scalar: {:?}", e)).is_ok();
                 let ok = ok && benchmark_pke(&mut pke, || timer.elapsed_ms());
                 log::info!("PKE cumulative completions={} suite_pass={}", pke.completions, ok);
                 quarantined = !ok;
@@ -30,7 +31,7 @@ pub fn serve(mut owner: ComboHash<MappedIo<'_>>, mut pke: crate::pke_driver::Pke
 fn benchmark_pke(pke: &mut crate::pke_driver::Pke<'_>, clock: impl FnMut() -> u64) -> bool {
     use crate::timing::{self, Error};
     let clock = core::cell::RefCell::new(clock);
-    for label in ["mul", "inv", "scalar_3G"] {
+    for label in ["mul", "inv", "scalar_256bit"] {
         let before = pke.completions;
         let report = {
             let mut op = || {
@@ -38,7 +39,7 @@ fn benchmark_pke(pke: &mut crate::pke_driver::Pke<'_>, clock: impl FnMut() -> u6
                 let result = match label {
                     "mul" => pke.qualify_mul(now),
                     "inv" => pke.qualify_inv(now),
-                    _ => pke.qualify_scalar(now),
+                    _ => pke.qualify_full_scalar(now),
                 };
                 result.map_err(|e| {
                     log::error!("PKE {} operation failed: {:?}", label, e);
