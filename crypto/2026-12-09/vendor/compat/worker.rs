@@ -5,7 +5,7 @@ extern "C" {
 }
 /// Requires independently verified exclusive ownership of all shared SCE resources.
 /// Must run once on the owning thread. Retain claims until reboot.
-pub unsafe fn qualify_once(owner: OwnedSce) -> bool {
+pub unsafe fn qualify_once(owner: &mut OwnedSce) -> bool {
     if !unsafe { vendor_preflight::report_owned_control(owner.ctrl.as_ptr() as *const u32) } {
         log::error!("Vendor qualification blocked by preflight");
         return false;
