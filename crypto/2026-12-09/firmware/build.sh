@@ -97,14 +97,20 @@ if [[ "${ENABLE_EXPERIMENTAL_SCE:-0}" == 1 || "${ENABLE_VENDOR_SCE:-0}" == 1 ]];
     echo "Experimental HAL built; image compatibility and inventory review required."
     echo "Build directory: $WORK"
     echo "No flashable candidate published by this gate."
-    exit 0
+    if [[ "${ENABLE_VENDOR_SCE:-0}" != 1 || "${PACKAGE_VENDOR_REVIEW:-0}" != 1 ]]; then exit 0; fi
+    echo "Packaging review artifacts only; NOT approved for flashing."
 fi
 test -s "$REL/dabao-console"
 # Conservative compatibility gate: do not publish if the matching images differ.
-for f in xous.uf2 loader.uf2; do
-    cmp "$ROLLBACK_DIR/$f" "$REL/$f" || { echo "Compatibility review required: $f differs"; exit 1; }
-done
-OUT="$WORK/candidate"
+if [[ "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
+    OUT="$WORK/vendor-package-review"
+    for f in xous.uf2 loader.uf2; do test -s "$REL/$f"; done
+else
+    for f in xous.uf2 loader.uf2; do
+        cmp "$ROLLBACK_DIR/$f" "$REL/$f" || { echo "Compatibility review required: $f differs"; exit 1; }
+    done
+    OUT="$WORK/candidate"
+fi
 mkdir "$OUT"
 (cd "$X"
  cargo run --package xous-tools --bin xous-create-detached-app --features bao1x -- "$OUT/app-presign.img" --inif "$REL/dabao-console" --inif "$ELF" --detached-offset 0x260000 | tee "$OUT/inventory.txt"
@@ -132,4 +138,11 @@ cp "$ELF" "$OUT/"
 cp "$HERE/Cargo.lock" "$OUT/"
 { git -C "$HERE" rev-parse HEAD; echo "Xous $REV"; rustc -Vv; echo "CPU AES ${ENABLE_CPU_AES:-0}"; } > "$OUT/BUILD-INFO.txt"
 (cd "$OUT" && shasum -a 256 apps.uf2 baobab-crypto-bench Cargo.lock > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
-echo "Candidate $OUT/apps.uf2; review before flashing. No flash performed."
+if [[ "${ENABLE_VENDOR_SCE:-0}" == 1 ]]; then
+    cp "$REL/xous.uf2" "$REL/loader.uf2" "$OUT/"
+    (cd "$OUT" && shasum -a 256 apps.uf2 xous.uf2 loader.uf2 baobab-crypto-bench Cargo.lock > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+    echo "NOT APPROVED FOR FLASHING: hardware ownership and image compatibility review pending." > "$OUT/NOT-APPROVED.txt"
+    echo "Vendor package review: $OUT"
+else
+    echo "Candidate $OUT/apps.uf2; review before flashing. No flash performed."
+fi
