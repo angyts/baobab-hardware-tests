@@ -32,3 +32,31 @@ mod tests {
         assert!(!super::check_zero_output(&output));
     }
 }
+
+// Daric SDK drivers/Src/sce/hash.c (blob 8e7c50d34ae9f78295efbc7336734ce3d6440087).
+// Pure transfer encoding only; the authorized owner must perform actual I/O.
+pub fn encode_state(state: &[u8;200]) -> [u32;50] {
+    let mut words = [0;50];
+    for (i, lane) in state.chunks_exact(8).enumerate() {
+        words[2*i] = u32::from_le_bytes(lane[4..8].try_into().unwrap());
+        words[2*i+1] = u32::from_le_bytes(lane[..4].try_into().unwrap());
+    }
+    words
+}
+pub fn decode_state(words: &[u32;50]) -> [u8;200] {
+    let mut state = [0;200];
+    for (i, lane) in state.chunks_exact_mut(8).enumerate() {
+        lane[..4].copy_from_slice(&words[2*i+1].to_le_bytes());
+        lane[4..].copy_from_slice(&words[2*i].to_le_bytes());
+    }
+    state
+}
+#[cfg(test)]
+#[test]
+fn vendor_lane_order() {
+    let state: [u8;200] = core::array::from_fn(|i| i as u8);
+    let words = encode_state(&state);
+    assert_eq!(words[0], 0x07060504);
+    assert_eq!(words[1], 0x03020100);
+    assert_eq!(decode_state(&words), state);
+}
