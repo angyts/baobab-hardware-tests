@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <setjmp.h>
-#include <stdlib.h>
+extern _Noreturn void baobab_vendor_fatal(uint32_t stage, uint32_t status);
 #include "bounded_wait.h"
 
 static jmp_buf boundary;
@@ -31,5 +31,5 @@ _Noreturn void baobab_vendor_fault(uint32_t stage, uint32_t status) {
     fault_stage = stage;
     fault_status = status;
     if (active) longjmp(boundary, 1);
-    abort();
+    baobab_vendor_fatal(stage, status);
 }
