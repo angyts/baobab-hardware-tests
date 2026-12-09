@@ -19,3 +19,19 @@ impl Snapshot {
             self.busy == 0 && self.errors == 0
     }
 }
+
+/// Read-only probe for a separately authorized diagnostic session.
+/// The caller must establish that mapping this page does not conflict with
+/// the existing SCE owner. Retain the mapping for the service lifetime.
+pub unsafe fn report_owned_control(base: *const u32) -> bool {
+    if base.is_null() || (base as usize) & 4095 != 0 {
+        log::error!("SCE preflight: invalid control mapping");
+        return false;
+    }
+    let s = unsafe { inspect(base) };
+    log::info!("SCE preflight mode={:#010x} clocks={:#010x} busy={:#010x} done={:#010x} errors={:#010x}",
+        s.mode, s.clocks, s.busy, s.done, s.errors);
+    log::info!("SCE preflight SDMA clock={} PKE clock={} preliminary_ready={}",
+        s.clocks & 1 != 0, s.clocks & 4 != 0, s.preliminary_ready());
+    s.preliminary_ready()
+}
