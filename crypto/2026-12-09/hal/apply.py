@@ -31,6 +31,7 @@ if vendor_review:
     if "--enable-experimental-sce" in sys.argv[2:]:
         raise SystemExit("Vendor link review cannot enable SCE startup")
     modules["vendor_bridge"] = here.parent / "vendor/compat/vendor_bridge.rs"
+    modules["vendor_preflight"] = here.parent / "vendor/compat/preflight.rs"
 # Keep the software reference independent; use upstream RustCrypto Keccak.
 manifest = src.parent / "Cargo.toml"
 m = manifest.read_text()
