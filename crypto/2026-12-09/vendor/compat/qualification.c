@@ -15,6 +15,8 @@ static void qualify_three_g(void) {
         0x84b8e672, 0x6cb9fd75, 0x34c2231b, 0x6500a999,
         0x2a37f356, 0x0fe337e6, 0x632de814, 0x388f7b0f
     };
+    /* Original vendor cache workaround; remains inside C fault boundary. */
+    bn_mult_mod_EX();
     if (!ecc_init(0, SECP256K1)) baobab_vendor_fault(9, 1);
     ecc_PointMul_Base((const uint8_t *)scalar, out, CURVE_256);
     if (memcmp(out, expected, sizeof(out)) != 0)
