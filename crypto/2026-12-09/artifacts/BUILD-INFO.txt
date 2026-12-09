@@ -1,0 +1,5 @@
+Source commit: d9edecd5df98233ee1b7516d27d51cf4ca4b6105
+Xous: ce9a96e16c18aaff69a3a17635c177c3e4026df6
+Toolchain: xPack GCC 15.2.0
+Architecture: RV32IMAC / ILP32
+PKE hardware qualification: FAILED at cache workaround
