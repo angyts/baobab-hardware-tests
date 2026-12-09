@@ -34,7 +34,11 @@ impl OwnerIo for MappedIo<'_> {
             0 => value == 6,
             1 => value == 0x5a,
             3 => value == 0x0f,
-            4 | 5 | 6 | 12 | 13 => value == 0,
+            4 => value <= 0x3f, // OPT1 (hash count)
+            5 => value <= 0x3f, // OPT2 fields
+            6 => value <= 0xff, // OPT3
+            7 => value <= 0xff, // BLKT0
+            12 | 13 => value <= 0x0fff, // MSG/HOUT segment pointer fields
             _ => false,
         };
         if !allowed { return Err(Fault::Hardware); }
