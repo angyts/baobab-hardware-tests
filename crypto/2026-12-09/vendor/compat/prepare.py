@@ -64,3 +64,12 @@ s = s[:start] + "    baobab_vendor_fault(4, 0); /* external DMA prohibited */" +
 sdma.write_text(s)
 
 shutil.copy2(vendor / "compat" / "diagnostics.c", out)
+
+# The bare-metal global initializer resets shared SCE state. Xous owns it.
+curve = out / "pke_curve.c"
+s = curve.read_text()
+pattern = r"(?m)^void sce_Sysinit_Pke\(void\)\s*\{[^}]*\}"
+s, count = re.subn(pattern, lambda _: "void sce_Sysinit_Pke(void) { baobab_vendor_fault(8, 0); }", s)
+if count != 1:
+    raise SystemExit("Unexpected vendor global initializer")
+curve.write_text(s)
