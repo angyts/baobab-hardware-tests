@@ -38,7 +38,7 @@ impl OwnerIo for MappedIo<'_> {
             5 => value <= 0x3f, // OPT2 fields
             6 => value <= 0xff, // OPT3
             7 => value <= 0xff, // BLKT0
-            12 | 13 => value <= 0x0fff, // MSG/HOUT segment pointer fields
+            12 | 13 | 15 => value == 0, // fixed segment-relative MSG/HOUT/HOUT2 offsets
             _ => false,
         };
         if !allowed { return Err(Fault::Hardware); }
