@@ -1,3 +1,4 @@
+pub mod cpu;
 pub mod runner;
 pub mod wallet;
 pub mod curve;
