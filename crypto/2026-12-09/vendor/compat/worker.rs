@@ -1,6 +1,10 @@
 //! Link review only. No startup or IPC registration.
 use crate::{vendor_bridge, vendor_ownership::OwnedSce, vendor_preflight};
 extern "C" {
+    fn baobab_qualify_field_mul(stage: *mut u32, status: *mut u32) -> i32;
+    fn baobab_qualify_order_mul(stage: *mut u32, status: *mut u32) -> i32;
+    fn baobab_qualify_field_inverse(stage: *mut u32, status: *mut u32) -> i32;
+    fn baobab_qualify_order_inverse(stage: *mut u32, status: *mut u32) -> i32;
     fn baobab_qualify_full_scalar(stage: *mut u32, status: *mut u32) -> i32;
     fn baobab_qualify_three_g(stage: *mut u32, status: *mut u32) -> i32;
 }
@@ -23,16 +27,24 @@ pub unsafe fn qualify_once(owner: &mut OwnedSce) -> bool {
     let rc = unsafe { baobab_qualify_three_g(&mut stage, &mut status) };
     log::info!("Vendor public 3G qualification rc={} stage={} status={:#x}", rc, stage, status);
     if rc != 0 { return false; }
+    let workloads: [(&str, unsafe extern "C" fn(*mut u32, *mut u32) -> i32); 5] = [
+        ("secp256k1_full_scalar", baobab_qualify_full_scalar),
+        ("field_mul", baobab_qualify_field_mul),
+        ("order_mul", baobab_qualify_order_mul),
+        ("field_inverse", baobab_qualify_field_inverse),
+        ("order_inverse", baobab_qualify_order_inverse),
+    ];
+    for (name, fixture) in workloads {
     let mut operation = || {
         let (mut stage, mut status) = (0, 0);
-        let rc = unsafe { baobab_qualify_full_scalar(&mut stage, &mut status) };
+        let rc = unsafe { fixture(&mut stage, &mut status) };
         if rc != 0 {
-            log::error!("Vendor full scalar failed rc={} stage={} status={:#x}", rc, stage, status);
+            log::error!("Vendor {} failed rc={} stage={} status={:#x}", name, rc, stage, status);
             return Err(crate::timing::Error::Operation);
         }
         Ok(())
     };
-    log::info!("Vendor full scalar qualification and timing start");
+    log::info!("Vendor {} qualification and timing start", name);
     if operation().is_err() { return false; }
     let batch = match crate::timing::calibrate(1, || vendor_bridge::baobab_now_ms(), &mut operation) {
         Ok(batch) => batch,
@@ -40,9 +52,10 @@ pub unsafe fn qualify_once(owner: &mut OwnedSce) -> bool {
     };
     match crate::timing::measure(batch, 1, || vendor_bridge::baobab_now_ms(), operation) {
         Ok(r) => {
-            log::info!("BENCH backend=sce_vendor op=secp256k1_full_scalar_end_to_end batch={} median_ms={} p95_ms={} max_ms={} raw_ms={:?}", r.iterations, r.median_ms, r.p95_ms, r.max_ms, r.raw_ms);
-            true
+            log::info!("BENCH backend=sce_vendor op={}_end_to_end batch={} median_ms={} p95_ms={} max_ms={} raw_ms={:?}", name, r.iterations, r.median_ms, r.p95_ms, r.max_ms, r.raw_ms);
         }
-        Err(e) => { log::error!("Vendor timing failed: {:?}", e); false }
+        Err(e) => { log::error!("Vendor timing failed: {:?}", e); return false; }
     }
+    }
+    true
 }
