@@ -34,6 +34,7 @@ if vendor_review:
     modules["vendor_preflight"] = here.parent / "vendor/compat/preflight.rs"
     modules["vendor_ownership"] = here.parent / "vendor/compat/ownership.rs"
     modules["vendor_worker"] = here.parent / "vendor/compat/worker.rs"
+    modules["vendor_unified"] = here.parent / "vendor/compat/unified.rs"
 # Keep the software reference independent; use upstream RustCrypto Keccak.
 manifest = src.parent / "Cargo.toml"
 m = manifest.read_text()
